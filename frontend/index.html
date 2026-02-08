@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chemical Structure Viewer</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header>
+  <h1>Chemical Structure Viewer</h1>
+  <p>CAS番号または化合物名を入力してください</p>
+</header>
+
+<div class="container">
+  <div class="search-box">
+    <input type="text" id="query" placeholder="例: 50-78-2, aspirin, caffeine" autocomplete="off">
+    <button id="searchBtn" onclick="search()">検索</button>
+  </div>
+
+  <div class="examples">
+    例:
+    <span onclick="fillAndSearch('50-78-2')">50-78-2 (Aspirin)</span>
+    <span onclick="fillAndSearch('caffeine')">Caffeine</span>
+    <span onclick="fillAndSearch('64-17-5')">64-17-5 (Ethanol)</span>
+  </div>
+
+  <div id="error"></div>
+  <div class="spinner" id="spinner"></div>
+
+  <div id="result">
+    <div class="result-header">
+      <h2 id="compoundName"></h2>
+      <div class="cid" id="cidInfo"></div>
+    </div>
+    <div class="info-grid">
+      <div class="info-item">
+        <label>SMILES (Canonical)</label>
+        <div><span class="value" id="smiles"></span><button class="copy-btn" onclick="copyText('smiles')">Copy</button></div>
+      </div>
+      <div class="info-item" id="isoSmilesRow">
+        <label>SMILES (Isomeric)</label>
+        <div><span class="value" id="isoSmiles"></span><button class="copy-btn" onclick="copyText('isoSmiles')">Copy</button></div>
+      </div>
+      <div class="info-item">
+        <label>分子式</label>
+        <div class="value" id="formula"></div>
+      </div>
+      <div class="info-item">
+        <label>分子量</label>
+        <div class="value" id="mw"></div>
+      </div>
+      <div class="info-item">
+        <label>IUPAC名</label>
+        <div class="value" id="iupac"></div>
+      </div>
+    </div>
+    <div class="structure-container" id="structureSvg">
+    </div>
+  </div>
+</div>
+
+<script>
+  // Set backend API base URL for app.js
+  // When served directly from Express, location.origin is correct.
+  // When served through a VS Code proxy, we still need localhost:8000.
+  window.BACKEND_API = window.location.origin;
+</script>
+<script src="/js/app.js"></script>
+</body>
+</html>
