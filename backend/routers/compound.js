@@ -65,4 +65,28 @@ router.get("/descriptors", async (req, res) => {
   }
 });
 
+// GET /api/compound/local-descriptors?smiles=...
+// Proxy to Python FastAPI service for local (per-atom/per-bond) descriptor calculation
+router.get("/local-descriptors", async (req, res) => {
+  const smiles = (req.query.smiles || "").trim();
+  if (!smiles) {
+    return res.status(400).json({ detail: "SMILESが必要です" });
+  }
+
+  try {
+    const url = `${PYTHON_API}/api/local-descriptors?smiles=${encodeURIComponent(smiles)}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json(data);
+    }
+
+    res.json(data);
+  } catch (err) {
+    console.error("Local descriptor API error:", err.message);
+    res.status(502).json({ detail: "ローカル記述子計算サービスに接続できません" });
+  }
+});
+
 module.exports = { compoundRouter: router, initRDKit };

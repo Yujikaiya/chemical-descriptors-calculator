@@ -1,6 +1,9 @@
 const PUBCHEM_API = 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
 const BACKEND_API = window.BACKEND_API || '';
 
+let currentSmiles = '';
+let localDescriptorData = null;
+
 document.getElementById('query').addEventListener('keydown', e => {
   if (e.key === 'Enter') search();
 });
@@ -110,6 +113,11 @@ async function search() {
 
     resultEl.style.display = 'block';
 
+    // Reset local descriptors
+    currentSmiles = smiles;
+    localDescriptorData = null;
+    resetLocalDescriptors();
+
     // Step 5: Fetch Morfeus descriptors (async, non-blocking)
     if (smiles) {
       fetchDescriptors(smiles);
@@ -156,4 +164,141 @@ async function fetchDescriptors(smiles) {
   } finally {
     spinner.style.display = 'none';
   }
+}
+
+function resetLocalDescriptors() {
+  const section = document.getElementById('localDescriptorsSection');
+  const content = document.getElementById('localDescriptorContent');
+  const errorEl = document.getElementById('localDescriptorError');
+  const btn = document.getElementById('computeLocalBtn');
+
+  section.style.display = '';
+  content.style.display = 'none';
+  errorEl.style.display = 'none';
+  btn.disabled = false;
+  btn.style.display = '';
+}
+
+async function computeLocalDescriptors() {
+  if (!currentSmiles) return;
+
+  const spinner = document.getElementById('localDescriptorSpinner');
+  const content = document.getElementById('localDescriptorContent');
+  const errorEl = document.getElementById('localDescriptorError');
+  const btn = document.getElementById('computeLocalBtn');
+
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+  errorEl.style.display = 'none';
+  content.style.display = 'none';
+
+  try {
+    const res = await fetch(
+      `${BACKEND_API}/api/compound/local-descriptors?smiles=${encodeURIComponent(currentSmiles)}`
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'ローカル記述子の計算に失敗しました');
+    }
+    localDescriptorData = await res.json();
+
+    // Populate atom selector
+    const selector = document.getElementById('atomSelector');
+    selector.innerHTML = '';
+    localDescriptorData.atoms.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.index;
+      opt.textContent = `${a.index}: ${a.element}`;
+      selector.appendChild(opt);
+    });
+
+    // Show/hide xTB fields
+    const xtb = localDescriptorData.xtb_available;
+    document.getElementById('chargeItem').style.display = xtb ? '' : 'none';
+    document.getElementById('fukuiPlusItem').style.display = xtb ? '' : 'none';
+    document.getElementById('fukuiMinusItem').style.display = xtb ? '' : 'none';
+
+    btn.style.display = 'none';
+    content.style.display = '';
+    displayAtomDescriptors(0);
+  } catch (e) {
+    console.error('Local descriptor fetch failed:', e);
+    errorEl.textContent = e.message || 'ローカル記述子の取得に失敗しました';
+    errorEl.style.display = 'block';
+  } finally {
+    spinner.style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
+function displayAtomDescriptors(index) {
+  if (!localDescriptorData) return;
+  const idx = parseInt(index, 10);
+  const atom = localDescriptorData.atoms[idx];
+  if (!atom) return;
+
+  const fmt = (v) => v != null ? v : '-';
+
+  document.getElementById('localSasaArea').textContent = fmt(atom.sasa_area);
+  document.getElementById('localDispArea').textContent = fmt(atom.disp_area);
+  document.getElementById('localPInt').textContent = fmt(atom.p_int);
+  document.getElementById('localPMin').textContent = fmt(atom.p_min);
+  document.getElementById('localPMax').textContent = fmt(atom.p_max);
+  document.getElementById('localBV').textContent =
+    atom.fraction_buried_volume != null ? (atom.fraction_buried_volume * 100).toFixed(1) : '-';
+  document.getElementById('localCharge').textContent = fmt(atom.charge);
+  document.getElementById('localFukuiPlus').textContent = fmt(atom.fukui_plus);
+  document.getElementById('localFukuiMinus').textContent = fmt(atom.fukui_minus);
+
+  // Sterimol: filter bonds involving this atom
+  const relatedBonds = localDescriptorData.bonds.filter(
+    b => b.atom1 === idx || b.atom2 === idx
+  );
+
+  const sterimolSection = document.getElementById('sterimolSection');
+  const tbody = document.getElementById('sterimolBody');
+  tbody.innerHTML = '';
+
+  if (relatedBonds.length > 0) {
+    sterimolSection.style.display = '';
+    relatedBonds.forEach(b => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${b.element1}${b.atom1}-${b.element2}${b.atom2}</td>` +
+        `<td>${b.L != null ? b.L : '-'}</td>` +
+        `<td>${b.B1 != null ? b.B1 : '-'}</td>` +
+        `<td>${b.B5 != null ? b.B5 : '-'}</td>`;
+      tbody.appendChild(tr);
+    });
+  } else {
+    sterimolSection.style.display = 'none';
+  }
+}
+
+function downloadLocalDescriptorsCSV() {
+  if (!localDescriptorData) return;
+
+  // Atoms CSV
+  const atomHeaders = ['index', 'element', 'sasa_area', 'disp_area', 'p_int', 'p_min', 'p_max',
+    'buried_volume', 'free_volume', 'fraction_buried_volume',
+    'charge', 'fukui_plus', 'fukui_minus', 'fukui_radical'];
+  let csv = 'Atoms\n' + atomHeaders.join(',') + '\n';
+  localDescriptorData.atoms.forEach(a => {
+    csv += atomHeaders.map(h => a[h] != null ? a[h] : '').join(',') + '\n';
+  });
+
+  // Bonds CSV
+  csv += '\nBonds\n';
+  csv += 'atom1,element1,atom2,element2,L,B1,B5\n';
+  localDescriptorData.bonds.forEach(b => {
+    csv += [b.atom1, b.element1, b.atom2, b.element2,
+      b.L != null ? b.L : '', b.B1 != null ? b.B1 : '', b.B5 != null ? b.B5 : ''].join(',') + '\n';
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'local_descriptors.csv';
+  a.click();
+  URL.revokeObjectURL(url);
 }

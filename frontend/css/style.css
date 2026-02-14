@@ -218,3 +218,101 @@ header p { opacity: 0.85; font-size: 0.95rem; }
   font-size: 0.85rem;
   color: #475569;
 }
+/* Local descriptors */
+.local-descriptors-section {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+.local-descriptors-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.local-descriptors-header label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  font-weight: 600;
+}
+.compute-btn {
+  padding: 0.4rem 1rem;
+  font-size: 0.85rem;
+  background: #7c3aed;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.compute-btn:hover { background: #6d28d9; }
+.compute-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+.atom-selector-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.atom-selector-row label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+.atom-selector-row select {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.9rem;
+  border: 2px solid #cbd5e1;
+  border-radius: 6px;
+  outline: none;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.atom-selector-row select:focus { border-color: #7c3aed; }
+.csv-btn {
+  margin-left: auto;
+  padding: 0.4rem 1rem;
+  font-size: 0.8rem;
+  background: #059669;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.csv-btn:hover { background: #047857; }
+.local-descriptors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.sterimol-section {
+  margin-top: 0.75rem;
+}
+.sterimol-section label {
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.sterimol-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.sterimol-table th {
+  background: #f1f5f9;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: #475569;
+  border-bottom: 2px solid #e2e8f0;
+}
+.sterimol-table td {
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}

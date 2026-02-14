@@ -80,6 +80,77 @@
       </div>
       <div class="descriptor-error" id="descriptorError" style="display:none;"></div>
     </div>
+    <div class="local-descriptors-section" id="localDescriptorsSection" style="display:none;">
+      <div class="local-descriptors-header">
+        <label>ローカル記述子</label>
+        <button class="compute-btn" id="computeLocalBtn" onclick="computeLocalDescriptors()">ローカル記述子を計算</button>
+        <div class="spinner-small" id="localDescriptorSpinner"></div>
+      </div>
+      <div id="localDescriptorContent" style="display:none;">
+        <div class="atom-selector-row">
+          <label for="atomSelector">原子:</label>
+          <select id="atomSelector" onchange="displayAtomDescriptors(this.value)"></select>
+          <button class="csv-btn" onclick="downloadLocalDescriptorsCSV()">CSV出力</button>
+        </div>
+        <div class="local-descriptors-grid">
+          <div class="descriptor-item">
+            <span class="descriptor-label">SASA</span>
+            <span class="descriptor-value" id="localSasaArea">-</span>
+            <span class="descriptor-unit">&Aring;&sup2;</span>
+          </div>
+          <div class="descriptor-item">
+            <span class="descriptor-label">Disp面積</span>
+            <span class="descriptor-value" id="localDispArea">-</span>
+            <span class="descriptor-unit">&Aring;&sup2;</span>
+          </div>
+          <div class="descriptor-item">
+            <span class="descriptor-label">P_int</span>
+            <span class="descriptor-value" id="localPInt">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item">
+            <span class="descriptor-label">P_min</span>
+            <span class="descriptor-value" id="localPMin">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item">
+            <span class="descriptor-label">P_max</span>
+            <span class="descriptor-value" id="localPMax">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item">
+            <span class="descriptor-label">BV%</span>
+            <span class="descriptor-value" id="localBV">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item" id="chargeItem" style="display:none;">
+            <span class="descriptor-label">Charge</span>
+            <span class="descriptor-value" id="localCharge">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item" id="fukuiPlusItem" style="display:none;">
+            <span class="descriptor-label">f(+)</span>
+            <span class="descriptor-value" id="localFukuiPlus">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+          <div class="descriptor-item" id="fukuiMinusItem" style="display:none;">
+            <span class="descriptor-label">f(-)</span>
+            <span class="descriptor-value" id="localFukuiMinus">-</span>
+            <span class="descriptor-unit"></span>
+          </div>
+        </div>
+        <div class="sterimol-section" id="sterimolSection" style="display:none;">
+          <label>Sterimol (この原子を含む結合):</label>
+          <table class="sterimol-table">
+            <thead>
+              <tr><th>結合</th><th>L</th><th>B1</th><th>B5</th></tr>
+            </thead>
+            <tbody id="sterimolBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="descriptor-error" id="localDescriptorError" style="display:none;"></div>
+    </div>
     <div class="structure-container" id="structureSvg">
     </div>
   </div>

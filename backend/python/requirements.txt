@@ -3,3 +3,4 @@ rdkit-pypi
 numpy<2
 fastapi
 uvicorn
+xtb-python
