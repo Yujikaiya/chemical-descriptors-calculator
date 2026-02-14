@@ -3,6 +3,8 @@ const BACKEND_API = window.BACKEND_API || '';
 
 let currentSmiles = '';
 let localDescriptorData = null;
+let jsmeApplet = null;
+let jsmeLoaded = false;
 
 document.getElementById('query').addEventListener('keydown', e => {
   if (e.key === 'Enter') search();
@@ -24,6 +26,206 @@ function showError(msg) {
   el.style.display = 'block';
 }
 
+// Resolve SMILES via backend RDKit → canonical SMILES, InChI, InChIKey, formula, MW
+async function resolveSmiles(smiles) {
+  const res = await fetch(
+    `${BACKEND_API}/api/compound/resolve?smiles=${encodeURIComponent(smiles)}`
+  );
+  if (!res.ok) return null;
+  return await res.json();
+}
+
+// Try to find CID by InChIKey via PubChem
+async function findCidByInChIKey(inchikey) {
+  try {
+    const res = await fetch(
+      `${PUBCHEM_API}/compound/inchikey/${encodeURIComponent(inchikey)}/cids/JSON`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const cid = data.IdentifierList.CID[0];
+    return (cid && cid !== 0) ? cid : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Display results with full PubChem data
+async function displayWithPubChem(cid, resolved) {
+  // Get properties
+  const props = 'CanonicalSMILES,IsomericSMILES,MolecularFormula,MolecularWeight,IUPACName';
+  const propRes = await fetch(
+    `${PUBCHEM_API}/compound/cid/${cid}/property/${props}/JSON`
+  );
+  if (!propRes.ok) throw new Error('化合物情報の取得に失敗しました');
+  const propData = await propRes.json();
+  const p = propData.PropertyTable.Properties[0];
+
+  // Get synonyms
+  let name = '';
+  try {
+    const synRes = await fetch(
+      `${PUBCHEM_API}/compound/cid/${cid}/synonyms/JSON`
+    );
+    if (synRes.ok) {
+      const synData = await synRes.json();
+      const syns = synData.InformationList.Information[0].Synonym || [];
+      if (syns.length > 0) name = syns[0];
+    }
+  } catch (_) {}
+
+  const smiles = p.CanonicalSMILES || p.SMILES || '';
+  const isoSmiles = p.IsomericSMILES || p.ConnectivitySMILES || '';
+
+  // Get SVG
+  let structureSvg = '';
+  if (smiles) {
+    try {
+      const svgRes = await fetch(
+        `${BACKEND_API}/api/compound/svg?smiles=${encodeURIComponent(smiles)}`
+      );
+      if (svgRes.ok) {
+        const svgData = await svgRes.json();
+        structureSvg = svgData.structure_svg || '';
+      }
+    } catch (e) {
+      console.error('SVG fetch failed:', e);
+    }
+  }
+
+  // Resolve for InChIKey if not already provided
+  if (!resolved && smiles) {
+    resolved = await resolveSmiles(smiles);
+  }
+
+  // Populate UI
+  document.getElementById('compoundName').textContent = name || smiles;
+  document.getElementById('cidInfo').innerHTML =
+    `PubChem CID: <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}" target="_blank" rel="noopener">${cid}</a>`;
+  document.getElementById('smiles').textContent = smiles;
+  document.getElementById('isoSmiles').textContent = isoSmiles;
+  document.getElementById('isoSmilesRow').style.display =
+    (isoSmiles && isoSmiles !== smiles) ? '' : 'none';
+
+  // InChIKey
+  if (resolved && resolved.inchikey) {
+    document.getElementById('inchikey').textContent = resolved.inchikey;
+    document.getElementById('inchikeyRow').style.display = '';
+  } else {
+    document.getElementById('inchikeyRow').style.display = 'none';
+  }
+
+  document.getElementById('formula').textContent = p.MolecularFormula;
+  document.getElementById('mw').textContent = p.MolecularWeight;
+  document.getElementById('iupac').textContent = p.IUPACName || '-';
+
+  // Structure
+  const structureEl = document.getElementById('structureSvg');
+  if (structureSvg) {
+    structureEl.innerHTML = structureSvg;
+  } else {
+    structureEl.innerHTML =
+      `<img src="${PUBCHEM_API}/compound/cid/${cid}/PNG?image_size=400x400" alt="2D Structure" style="max-width:100%;height:auto;">`;
+  }
+
+  document.getElementById('result').style.display = 'block';
+  currentSmiles = smiles;
+  localDescriptorData = null;
+  resetLocalDescriptors();
+
+  if (smiles) fetchDescriptors(smiles);
+}
+
+// Display results with only RDKit data (PubChem unregistered)
+async function displaySmilesOnly(resolved) {
+  const smiles = resolved.canonical_smiles;
+
+  // Get SVG
+  let structureSvg = '';
+  try {
+    const svgRes = await fetch(
+      `${BACKEND_API}/api/compound/svg?smiles=${encodeURIComponent(smiles)}`
+    );
+    if (svgRes.ok) {
+      const svgData = await svgRes.json();
+      structureSvg = svgData.structure_svg || '';
+    }
+  } catch (e) {
+    console.error('SVG fetch failed:', e);
+  }
+
+  // Populate UI with SMILES-only info
+  document.getElementById('compoundName').textContent = smiles;
+  document.getElementById('cidInfo').innerHTML =
+    '<span class="pubchem-unavailable">PubChemに未登録</span>';
+  document.getElementById('smiles').textContent = smiles;
+  document.getElementById('isoSmiles').textContent = '';
+  document.getElementById('isoSmilesRow').style.display = 'none';
+
+  // InChIKey
+  if (resolved.inchikey) {
+    document.getElementById('inchikey').textContent = resolved.inchikey;
+    document.getElementById('inchikeyRow').style.display = '';
+  } else {
+    document.getElementById('inchikeyRow').style.display = 'none';
+  }
+
+  document.getElementById('formula').textContent = resolved.molecular_formula || '-';
+  document.getElementById('mw').textContent =
+    resolved.molecular_weight != null ? resolved.molecular_weight : '-';
+  document.getElementById('iupac').textContent = '-';
+
+  // Structure
+  const structureEl = document.getElementById('structureSvg');
+  if (structureSvg) {
+    structureEl.innerHTML = structureSvg;
+  } else {
+    structureEl.innerHTML = '<p style="color:#94a3b8;">構造を表示できません</p>';
+  }
+
+  document.getElementById('result').style.display = 'block';
+  currentSmiles = smiles;
+  localDescriptorData = null;
+  resetLocalDescriptors();
+
+  if (smiles) fetchDescriptors(smiles);
+}
+
+// SMILES search flow
+async function searchBySmiles(smiles) {
+  const errorEl = document.getElementById('error');
+  const resultEl = document.getElementById('result');
+  const spinnerEl = document.getElementById('spinner');
+  const btn = document.getElementById('searchBtn');
+
+  errorEl.style.display = 'none';
+  resultEl.style.display = 'none';
+  spinnerEl.style.display = 'block';
+  btn.disabled = true;
+
+  try {
+    // Step 1: Resolve SMILES via backend
+    const resolved = await resolveSmiles(smiles);
+    if (!resolved) throw new Error('無効なSMILES文字列です');
+
+    // Step 2: Try to find in PubChem by InChIKey
+    const cid = resolved.inchikey ? await findCidByInChIKey(resolved.inchikey) : null;
+
+    if (cid) {
+      // Found in PubChem — display full info
+      await displayWithPubChem(cid, resolved);
+    } else {
+      // Not in PubChem — display SMILES-only info
+      await displaySmilesOnly(resolved);
+    }
+  } catch (err) {
+    showError(err.message || '検索中にエラーが発生しました');
+  } finally {
+    spinnerEl.style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
 async function search() {
   const query = document.getElementById('query').value.trim();
   if (!query) return;
@@ -39,96 +241,99 @@ async function search() {
   btn.disabled = true;
 
   try {
-    // Step 1: Get CID from PubChem
+    // Step 1: Try name/CAS search via PubChem
     const cidRes = await fetch(
       `${PUBCHEM_API}/compound/name/${encodeURIComponent(query)}/cids/JSON`
     );
-    if (!cidRes.ok) throw new Error('化合物が見つかりませんでした');
-    const cidData = await cidRes.json();
-    const cid = cidData.IdentifierList.CID[0];
-    if (!cid || cid === 0) throw new Error('化合物が見つかりませんでした');
 
-    // Step 2: Get properties from PubChem
-    const props = 'CanonicalSMILES,IsomericSMILES,MolecularFormula,MolecularWeight,IUPACName';
-    const propRes = await fetch(
-      `${PUBCHEM_API}/compound/cid/${cid}/property/${props}/JSON`
-    );
-    if (!propRes.ok) throw new Error('化合物情報の取得に失敗しました');
-    const propData = await propRes.json();
-    const p = propData.PropertyTable.Properties[0];
-
-    // Step 3: Get synonyms from PubChem
-    let name = query;
-    try {
-      const synRes = await fetch(
-        `${PUBCHEM_API}/compound/cid/${cid}/synonyms/JSON`
-      );
-      if (synRes.ok) {
-        const synData = await synRes.json();
-        const syns = synData.InformationList.Information[0].Synonym || [];
-        if (syns.length > 0) name = syns[0];
-      }
-    } catch (_) {}
-
-    // Extract SMILES (PubChem may return as CanonicalSMILES or SMILES)
-    const smiles = p.CanonicalSMILES || p.SMILES || '';
-    const isoSmiles = p.IsomericSMILES || p.ConnectivitySMILES || '';
-
-    // Step 4: Get SVG from backend (RDKit)
-    let structureSvg = '';
-    if (smiles) {
-      try {
-        const svgRes = await fetch(
-          `${BACKEND_API}/api/compound/svg?smiles=${encodeURIComponent(smiles)}`
-        );
-        if (svgRes.ok) {
-          const svgData = await svgRes.json();
-          structureSvg = svgData.structure_svg || '';
-        }
-      } catch (e) {
-        console.error('SVG fetch failed:', e);
+    if (cidRes.ok) {
+      const cidData = await cidRes.json();
+      const cid = cidData.IdentifierList.CID[0];
+      if (cid && cid !== 0) {
+        // Found by name — get InChIKey too
+        await displayWithPubChem(cid, null);
+        return;
       }
     }
 
-    // Populate UI
-    document.getElementById('compoundName').textContent = name;
-    document.getElementById('cidInfo').innerHTML =
-      `PubChem CID: <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}" target="_blank" rel="noopener">${cid}</a>`;
-    document.getElementById('smiles').textContent = smiles;
-    document.getElementById('isoSmiles').textContent = isoSmiles;
-    document.getElementById('isoSmilesRow').style.display =
-      (isoSmiles && isoSmiles !== smiles) ? '' : 'none';
-    document.getElementById('formula').textContent = p.MolecularFormula;
-    document.getElementById('mw').textContent = p.MolecularWeight;
-    document.getElementById('iupac').textContent = p.IUPACName || '-';
-
-    // Insert structure: RDKit SVG or PubChem PNG fallback
-    const structureEl = document.getElementById('structureSvg');
-    if (structureSvg) {
-      structureEl.innerHTML = structureSvg;
-    } else {
-      structureEl.innerHTML =
-        `<img src="${PUBCHEM_API}/compound/cid/${cid}/PNG?image_size=400x400" alt="2D Structure" style="max-width:100%;height:auto;">`;
-    }
-
-    resultEl.style.display = 'block';
-
-    // Reset local descriptors
-    currentSmiles = smiles;
-    localDescriptorData = null;
-    resetLocalDescriptors();
-
-    // Step 5: Fetch Morfeus descriptors (async, non-blocking)
-    if (smiles) {
-      fetchDescriptors(smiles);
-    }
-  } catch (err) {
-    showError(err.message || '検索中にエラーが発生しました');
-  } finally {
+    // Step 2: Name search failed — try as SMILES
     spinnerEl.style.display = 'none';
     btn.disabled = false;
+    await searchBySmiles(query);
+  } catch (err) {
+    // PubChem name search threw — try SMILES fallback
+    spinnerEl.style.display = 'none';
+    btn.disabled = false;
+    await searchBySmiles(query);
   }
 }
+
+// ==================== JSME Editor ====================
+
+function loadJSME() {
+  return new Promise((resolve, reject) => {
+    if (jsmeLoaded) { resolve(); return; }
+    const script = document.createElement('script');
+    script.src = 'https://jsme-editor.github.io/dist/jsme/jsme.nocache.js';
+    script.onload = () => {
+      jsmeLoaded = true;
+      resolve();
+    };
+    script.onerror = () => reject(new Error('JSMEの読み込みに失敗しました'));
+    document.head.appendChild(script);
+  });
+}
+
+async function openEditor() {
+  const modal = document.getElementById('jsmeModal');
+  modal.style.display = 'flex';
+
+  try {
+    await loadJSME();
+    // Wait a bit for JSME to initialize
+    if (!jsmeApplet) {
+      // jsme.nocache.js defines jsmeOnLoad globally
+      window.jsmeOnLoad = function() {
+        jsmeApplet = new JSApplet.JSME('jsmeContainer', '500px', '400px');
+        // If we have current SMILES, load it
+        if (currentSmiles) {
+          jsmeApplet.readMolecule(currentSmiles);
+        }
+      };
+      // If JSME is already loaded and jsmeOnLoad hasn't fired, trigger it
+      if (typeof JSApplet !== 'undefined' && JSApplet.JSME) {
+        window.jsmeOnLoad();
+      }
+    } else {
+      if (currentSmiles) {
+        jsmeApplet.readMolecule(currentSmiles);
+      }
+    }
+  } catch (e) {
+    console.error('JSME load error:', e);
+    showError('構造エディタの読み込みに失敗しました');
+    modal.style.display = 'none';
+  }
+}
+
+function closeEditor(event) {
+  if (event && event.target !== event.currentTarget) return;
+  document.getElementById('jsmeModal').style.display = 'none';
+}
+
+function useEditorStructure() {
+  if (!jsmeApplet) return;
+  const smiles = jsmeApplet.smiles();
+  if (!smiles) {
+    showError('構造が描画されていません');
+    return;
+  }
+  document.getElementById('jsmeModal').style.display = 'none';
+  document.getElementById('query').value = smiles;
+  searchBySmiles(smiles);
+}
+
+// ==================== Descriptors ====================
 
 async function fetchDescriptors(smiles) {
   const section = document.getElementById('descriptorsSection');

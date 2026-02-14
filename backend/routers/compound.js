@@ -63,6 +63,45 @@ router.get("/svg", (req, res) => {
   res.json({ structure_svg: svg });
 });
 
+// GET /api/compound/resolve?smiles=...
+// Normalize SMILES via RDKit, return canonical SMILES, InChI, InChIKey, formula, MW
+router.get("/resolve", (req, res) => {
+  const smiles = (req.query.smiles || "").trim();
+  if (!smiles) {
+    return res.status(400).json({ detail: "SMILESが必要です" });
+  }
+  if (!RDKitModule) {
+    return res.status(503).json({ detail: "RDKitが初期化されていません" });
+  }
+
+  const mol = RDKitModule.get_mol(smiles);
+  if (!mol) {
+    return res.status(400).json({ detail: "無効なSMILESです" });
+  }
+
+  try {
+    const canonical_smiles = mol.get_smiles();
+    const inchi = mol.get_inchi();
+    const inchikey = RDKitModule.get_inchikey_for_inchi(inchi);
+    const descJson = mol.get_descriptors();
+    const desc = JSON.parse(descJson);
+
+    // Extract molecular formula from InChI (e.g. "InChI=1S/C2H6O/..." → "C2H6O")
+    const formulaMatch = inchi.match(/^InChI=[^/]+\/([^/]+)/);
+    const molecular_formula = formulaMatch ? formulaMatch[1] : "";
+
+    res.json({
+      canonical_smiles,
+      inchi,
+      inchikey,
+      molecular_formula,
+      molecular_weight: desc.amw,
+    });
+  } finally {
+    mol.delete();
+  }
+});
+
 const PYTHON_API = process.env.PYTHON_API || "http://localhost:8001";
 
 // GET /api/compound/descriptors?smiles=...

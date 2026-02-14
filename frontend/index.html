@@ -10,13 +10,14 @@
 
 <header>
   <h1>Chemical Structure Viewer</h1>
-  <p>CAS番号または化合物名を入力してください</p>
+  <p>CAS番号・化合物名・SMILES文字列を入力してください</p>
 </header>
 
 <div class="container">
   <div class="search-box">
-    <input type="text" id="query" placeholder="例: 50-78-2, aspirin, caffeine" autocomplete="off">
+    <input type="text" id="query" placeholder="例: 50-78-2, aspirin, caffeine, CCO" autocomplete="off">
     <button id="searchBtn" onclick="search()">検索</button>
+    <button class="editor-btn" onclick="openEditor()">構造を描画</button>
   </div>
 
   <div class="examples">
@@ -24,6 +25,7 @@
     <span onclick="fillAndSearch('50-78-2')">50-78-2 (Aspirin)</span>
     <span onclick="fillAndSearch('caffeine')">Caffeine</span>
     <span onclick="fillAndSearch('64-17-5')">64-17-5 (Ethanol)</span>
+    <span onclick="fillAndSearch('CCO')">CCO (SMILES)</span>
   </div>
 
   <div id="error"></div>
@@ -42,6 +44,10 @@
       <div class="info-item" id="isoSmilesRow">
         <label>SMILES (Isomeric)</label>
         <div><span class="value" id="isoSmiles"></span><button class="copy-btn" onclick="copyText('isoSmiles')">Copy</button></div>
+      </div>
+      <div class="info-item" id="inchikeyRow" style="display:none;">
+        <label>InChIKey</label>
+        <div><span class="value" id="inchikey"></span><button class="copy-btn" onclick="copyText('inchikey')">Copy</button></div>
       </div>
       <div class="info-item">
         <label>分子式</label>
@@ -152,6 +158,17 @@
       <div class="descriptor-error" id="localDescriptorError" style="display:none;"></div>
     </div>
     <div class="structure-container" id="structureSvg">
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="jsmeModal" style="display:none;" onclick="closeEditor(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <h3>構造エディタ (JSME)</h3>
+    <div id="jsmeContainer" style="width:500px;height:400px;"></div>
+    <div class="modal-actions">
+      <button class="editor-btn" onclick="useEditorStructure()">この構造を使用</button>
+      <button class="cancel-btn" onclick="closeEditor()">キャンセル</button>
     </div>
   </div>
 </div>
