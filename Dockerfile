@@ -2,14 +2,26 @@ FROM node:20-slim
 
 WORKDIR /app
 
-# Install Python 3 and pip
+# Install wget for downloading Miniforge
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 python3-pip python3-venv && \
+    apt-get install -y --no-install-recommends wget && \
     rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
+# Install Miniforge (provides conda with conda-forge channel)
+RUN wget -qO /tmp/miniforge.sh \
+      "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-$(uname -m).sh" && \
+    bash /tmp/miniforge.sh -b -p /opt/conda && \
+    rm /tmp/miniforge.sh
+
+ENV PATH="/opt/conda/bin:$PATH"
+
+# Install conda packages (xTB and RDKit require native libraries)
+RUN conda install -y -c conda-forge xtb-python rdkit "numpy<2" && \
+    conda clean -afy
+
+# Install remaining Python dependencies via pip
 COPY backend/python/requirements.txt ./backend/python/requirements.txt
-RUN python3 -m pip install --no-cache-dir --break-system-packages -r backend/python/requirements.txt
+RUN pip install --no-cache-dir -r backend/python/requirements.txt
 
 # Install Node.js backend dependencies
 COPY backend/package.json backend/package-lock.json ./backend/
