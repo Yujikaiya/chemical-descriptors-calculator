@@ -106,10 +106,51 @@ async function search() {
     }
 
     resultEl.style.display = 'block';
+
+    // Step 5: Fetch Morfeus descriptors (async, non-blocking)
+    if (smiles) {
+      fetchDescriptors(smiles);
+    }
   } catch (err) {
     showError(err.message || '検索中にエラーが発生しました');
   } finally {
     spinnerEl.style.display = 'none';
     btn.disabled = false;
+  }
+}
+
+async function fetchDescriptors(smiles) {
+  const section = document.getElementById('descriptorsSection');
+  const spinner = document.getElementById('descriptorSpinner');
+  const errorEl = document.getElementById('descriptorError');
+
+  // Reset and show section with loading state
+  section.style.display = '';
+  spinner.style.display = 'inline-block';
+  errorEl.style.display = 'none';
+  document.getElementById('sasaArea').textContent = '-';
+  document.getElementById('sasaVolume').textContent = '-';
+  document.getElementById('pInt').textContent = '-';
+
+  try {
+    const res = await fetch(
+      `${BACKEND_API}/api/compound/descriptors?smiles=${encodeURIComponent(smiles)}`
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || '記述子の計算に失敗しました');
+    }
+    const data = await res.json();
+    const d = data.descriptors;
+
+    document.getElementById('sasaArea').textContent = d.sasa_area;
+    document.getElementById('sasaVolume').textContent = d.sasa_volume;
+    document.getElementById('pInt').textContent = d.p_int;
+  } catch (e) {
+    console.error('Descriptor fetch failed:', e);
+    errorEl.textContent = e.message || '記述子の取得に失敗しました';
+    errorEl.style.display = 'block';
+  } finally {
+    spinner.style.display = 'none';
   }
 }

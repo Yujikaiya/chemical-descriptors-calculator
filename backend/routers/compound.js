@@ -39,4 +39,30 @@ router.get("/svg", (req, res) => {
   res.json({ structure_svg: svg });
 });
 
+const PYTHON_API = process.env.PYTHON_API || "http://localhost:8001";
+
+// GET /api/compound/descriptors?smiles=...
+// Proxy to Python FastAPI service for Morfeus descriptor calculation
+router.get("/descriptors", async (req, res) => {
+  const smiles = (req.query.smiles || "").trim();
+  if (!smiles) {
+    return res.status(400).json({ detail: "SMILESが必要です" });
+  }
+
+  try {
+    const url = `${PYTHON_API}/api/descriptors?smiles=${encodeURIComponent(smiles)}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json(data);
+    }
+
+    res.json(data);
+  } catch (err) {
+    console.error("Descriptor API error:", err.message);
+    res.status(502).json({ detail: "記述子計算サービスに接続できません" });
+  }
+});
+
 module.exports = { compoundRouter: router, initRDKit };

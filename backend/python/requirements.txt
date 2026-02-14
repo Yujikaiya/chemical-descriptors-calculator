@@ -1,0 +1,4 @@
+morfeus-ml
+rdkit-pypi
+fastapi
+uvicorn

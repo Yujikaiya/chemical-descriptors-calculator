@@ -56,6 +56,30 @@
         <div class="value" id="iupac"></div>
       </div>
     </div>
+    <div class="descriptors-section" id="descriptorsSection" style="display:none;">
+      <div class="descriptors-header">
+        <label>分子記述子 (Morfeus)</label>
+        <div class="spinner-small" id="descriptorSpinner"></div>
+      </div>
+      <div class="descriptors-grid">
+        <div class="descriptor-item">
+          <span class="descriptor-label">SASA (面積)</span>
+          <span class="descriptor-value" id="sasaArea">-</span>
+          <span class="descriptor-unit">&Aring;&sup2;</span>
+        </div>
+        <div class="descriptor-item">
+          <span class="descriptor-label">SASA (体積)</span>
+          <span class="descriptor-value" id="sasaVolume">-</span>
+          <span class="descriptor-unit">&Aring;&sup3;</span>
+        </div>
+        <div class="descriptor-item">
+          <span class="descriptor-label">P_int (分散)</span>
+          <span class="descriptor-value" id="pInt">-</span>
+          <span class="descriptor-unit">kcal/mol</span>
+        </div>
+      </div>
+      <div class="descriptor-error" id="descriptorError" style="display:none;"></div>
+    </div>
     <div class="structure-container" id="structureSvg">
     </div>
   </div>
