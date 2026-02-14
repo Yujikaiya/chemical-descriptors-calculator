@@ -231,11 +231,52 @@ async function computeLocalDescriptors() {
   }
 }
 
+async function updateStructureSvg(smiles, highlightAtom) {
+  try {
+    let url = `${BACKEND_API}/api/compound/svg?smiles=${encodeURIComponent(smiles)}&addIndices=true`;
+    if (highlightAtom != null) {
+      url += `&highlight=${highlightAtom}`;
+    }
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const data = await res.json();
+    const svg = data.structure_svg || '';
+    if (!svg) return;
+
+    const structureEl = document.getElementById('structureSvg');
+    structureEl.innerHTML = svg;
+    attachSvgClickHandlers();
+  } catch (e) {
+    console.error('SVG update failed:', e);
+  }
+}
+
+function attachSvgClickHandlers() {
+  const structureEl = document.getElementById('structureSvg');
+  const ellipses = structureEl.querySelectorAll('ellipse');
+  ellipses.forEach(el => {
+    const cls = el.getAttribute('class') || '';
+    const match = cls.match(/atom-(\d+)/);
+    if (match) {
+      el.addEventListener('click', () => {
+        const atomIdx = parseInt(match[1], 10);
+        if (localDescriptorData) {
+          const selector = document.getElementById('atomSelector');
+          selector.value = atomIdx;
+          displayAtomDescriptors(atomIdx);
+        }
+      });
+    }
+  });
+}
+
 function displayAtomDescriptors(index) {
   if (!localDescriptorData) return;
   const idx = parseInt(index, 10);
   const atom = localDescriptorData.atoms[idx];
   if (!atom) return;
+
+  updateStructureSvg(currentSmiles, idx);
 
   const fmt = (v) => v != null ? v : '-';
 

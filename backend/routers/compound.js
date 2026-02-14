@@ -10,12 +10,29 @@ async function initRDKit() {
   console.log("RDKit.js version:", RDKitModule.version());
 }
 
-function smilesToSvg(smiles) {
+function smilesToSvg(smiles, options = {}) {
   if (!RDKitModule) return "";
   const mol = RDKitModule.get_mol(smiles);
   if (!mol) return "";
   try {
-    return mol.get_svg(400, 400);
+    const details = { width: 400, height: 400 };
+    if (options.addAtomIndices) {
+      details.addAtomIndices = true;
+      // Highlight all atoms so each gets a clickable ellipse element.
+      // Non-selected atoms use white (invisible on white background),
+      // selected atom uses a visible blue.
+      const numAtoms = mol.get_num_atoms();
+      details.atoms = Array.from({ length: numAtoms }, (_, i) => i);
+      const colors = {};
+      for (let i = 0; i < numAtoms; i++) {
+        colors[i] = [1.0, 1.0, 1.0]; // white (invisible)
+      }
+      if (options.highlightAtom != null && options.highlightAtom < numAtoms) {
+        colors[options.highlightAtom] = [0.5, 0.7, 1.0]; // visible blue
+      }
+      details.highlightAtomColors = colors;
+    }
+    return mol.get_svg_with_highlights(JSON.stringify(details));
   } finally {
     mol.delete();
   }
@@ -29,7 +46,14 @@ router.get("/svg", (req, res) => {
     return res.status(400).json({ detail: "SMILESが必要です" });
   }
 
-  const svg = smilesToSvg(smiles);
+  const addIndices = req.query.addIndices === "true";
+  const highlight = req.query.highlight;
+  const options = { addAtomIndices: addIndices };
+  if (highlight != null && highlight !== "") {
+    options.highlightAtom = parseInt(highlight, 10);
+  }
+
+  const svg = smilesToSvg(smiles, options);
   if (!svg) {
     return res
       .status(400)

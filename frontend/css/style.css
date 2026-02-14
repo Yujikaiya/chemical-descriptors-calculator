@@ -131,6 +131,9 @@ header p { opacity: 0.85; font-size: 0.95rem; }
   max-width: 100%;
   height: auto;
 }
+.structure-container svg ellipse {
+  cursor: pointer;
+}
 .spinner {
   display: none;
   text-align: center;
