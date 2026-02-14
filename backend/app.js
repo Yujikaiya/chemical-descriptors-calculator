@@ -25,8 +25,12 @@ app.get("/", (_req, res) => {
   res.sendFile(path.join(FRONTEND_DIR, "index.html"));
 });
 
-initRDKit().then(() => {
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+if (require.main === module) {
+  initRDKit().then(() => {
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running at http://localhost:${PORT}`);
+    });
   });
-});
+}
+
+module.exports = { app, initRDKit };

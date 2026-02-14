@@ -1,4 +1,7 @@
-FROM node:20-slim
+# ============================================================
+# Stage 1: base — shared runtime (conda + Node.js + prod deps)
+# ============================================================
+FROM node:20-slim AS base
 
 WORKDIR /app
 
@@ -19,16 +22,42 @@ ENV PATH="/opt/conda/bin:$PATH"
 RUN conda install -y -c conda-forge python=3.12 xtb-python rdkit && \
     conda clean -afy
 
-# Install remaining Python dependencies via pip
+# Install Python production dependencies
 COPY backend/python/requirements.txt ./backend/python/requirements.txt
 RUN pip install --no-cache-dir -r backend/python/requirements.txt
 
-# Install Node.js backend dependencies
+# Install Node.js production dependencies
 COPY backend/package.json backend/package-lock.json ./backend/
 RUN cd backend && npm ci --omit=dev
 
-# Copy application code
+# ============================================================
+# Stage 2: test — adds dev/test dependencies and test files
+# ============================================================
+FROM base AS test
+
+# Copy all source code (including tests)
 COPY backend/ ./backend/
+COPY frontend/ ./frontend/
+
+# Install Python test dependencies
+RUN pip install --no-cache-dir -r backend/python/requirements-dev.txt
+
+# Install Node.js dev dependencies (supertest etc.)
+RUN cd backend && npm ci
+
+# Run both test suites
+RUN cd backend/python && python -m pytest tests/ -v
+RUN cd backend && npm test
+
+# ============================================================
+# Stage 3: production — slim image with only what's needed
+# ============================================================
+FROM base AS production
+
+# Copy application code (no test files)
+COPY backend/python/app.py ./backend/python/app.py
+COPY backend/app.js backend/start.sh ./backend/
+COPY backend/routers/ ./backend/routers/
 COPY frontend/ ./frontend/
 
 RUN chmod +x backend/start.sh

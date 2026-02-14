@@ -1,6 +1,9 @@
 node_modules
 backend/node_modules
+**/__pycache__
+**/.pytest_cache
 .devcontainer
 .git
+.DS_Store
 .dockerignore
 Dockerfile
