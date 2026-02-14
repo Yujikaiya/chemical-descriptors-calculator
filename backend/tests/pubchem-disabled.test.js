@@ -1,6 +1,8 @@
 const { describe, it, before, after, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
+const fs = require("node:fs");
+const path = require("node:path");
 const { createTestApp } = require("./helpers/setup");
 
 let app;
@@ -151,5 +153,18 @@ describe("PubChem access is disabled by default", () => {
     } finally {
       global.fetch = originalFetch;
     }
+  });
+});
+
+describe("No external CDN references in frontend", () => {
+  it("frontend app.js does not reference jsme-editor.github.io", () => {
+    const appJs = fs.readFileSync(
+      path.join(__dirname, "..", "..", "frontend", "js", "app.js"),
+      "utf-8"
+    );
+    assert.ok(
+      !appJs.includes("jsme-editor.github.io"),
+      "frontend/js/app.js still contains a reference to jsme-editor.github.io CDN"
+    );
   });
 });

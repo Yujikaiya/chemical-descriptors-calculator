@@ -114,6 +114,19 @@ describe("GET /api/compound/descriptors (proxy)", () => {
   });
 });
 
+describe("GET /jsme/jsme.nocache.js (JSME static serving)", () => {
+  it("returns 200 for jsme.nocache.js", async () => {
+    const res = await request(app)
+      .get("/jsme/jsme.nocache.js")
+      .expect(200);
+
+    assert.ok(
+      res.headers["content-type"].includes("javascript"),
+      `Expected JavaScript content-type, got: ${res.headers["content-type"]}`
+    );
+  });
+});
+
 describe("GET /api/compound/local-descriptors (proxy)", () => {
   it("returns 400 for missing SMILES", async () => {
     await request(app)

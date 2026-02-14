@@ -12,7 +12,8 @@
   "description": "",
   "dependencies": {
     "@rdkit/rdkit": "^2025.3.4-1.0.0",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "jsme-editor": "^2024.4.29"
   },
   "devDependencies": {
     "supertest": "^7.2.2"

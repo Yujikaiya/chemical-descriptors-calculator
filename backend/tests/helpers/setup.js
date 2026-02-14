@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("path");
 const { compoundRouter, initRDKit } = require("../../routers/compound");
 
 let initialized = false;
@@ -14,6 +15,7 @@ async function createTestApp() {
   }
 
   const app = express();
+  app.use("/jsme", express.static(path.join(__dirname, "..", "..", "node_modules", "jsme-editor"), { etag: true, lastModified: true }));
   app.use("/api/compound", compoundRouter);
   return app;
 }

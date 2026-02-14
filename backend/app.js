@@ -18,6 +18,7 @@ app.use((_req, res, next) => {
 
 app.use("/css", express.static(path.join(FRONTEND_DIR, "css"), { etag: false, lastModified: false, setHeaders: (res) => res.set("Cache-Control", "no-store") }));
 app.use("/js", express.static(path.join(FRONTEND_DIR, "js"), { etag: false, lastModified: false, setHeaders: (res) => res.set("Cache-Control", "no-store") }));
+app.use("/jsme", express.static(path.join(__dirname, "node_modules", "jsme-editor"), { etag: true, lastModified: true }));
 
 app.use("/api/compound", compoundRouter);
 

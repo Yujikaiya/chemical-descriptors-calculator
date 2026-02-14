@@ -307,7 +307,7 @@ function loadJSME() {
   return new Promise((resolve, reject) => {
     if (jsmeLoaded) { resolve(); return; }
     const script = document.createElement('script');
-    script.src = 'https://jsme-editor.github.io/dist/jsme/jsme.nocache.js';
+    script.src = '/jsme/jsme.nocache.js';
     script.onload = () => {
       jsmeLoaded = true;
       resolve();
