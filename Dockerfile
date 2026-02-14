@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Install wget for downloading Miniforge
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends wget && \
+    apt-get install -y --no-install-recommends wget ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Miniforge (provides conda with conda-forge channel)
@@ -16,7 +16,7 @@ RUN wget -qO /tmp/miniforge.sh \
 ENV PATH="/opt/conda/bin:$PATH"
 
 # Install conda packages (xTB and RDKit require native libraries)
-RUN conda install -y -c conda-forge xtb-python rdkit "numpy<2" && \
+RUN conda install -y -c conda-forge python=3.12 xtb-python rdkit && \
     conda clean -afy
 
 # Install remaining Python dependencies via pip
