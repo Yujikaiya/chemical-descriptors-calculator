@@ -450,9 +450,14 @@ async function computeLocalDescriptors() {
       selector.appendChild(opt);
     });
 
-    // Show/hide xTB fields
+    // Show/hide charge and xTB fields
+    const hasCharges = localDescriptorData.charge_method != null;
     const xtb = localDescriptorData.xtb_available;
-    document.getElementById('chargeItem').style.display = xtb ? '' : 'none';
+    document.getElementById('chargeItem').style.display = hasCharges ? '' : 'none';
+    if (hasCharges) {
+      document.getElementById('chargeLabel').textContent =
+        'Charge (' + localDescriptorData.charge_method + ')';
+    }
     document.getElementById('fukuiPlusItem').style.display = xtb ? '' : 'none';
     document.getElementById('fukuiMinusItem').style.display = xtb ? '' : 'none';
 

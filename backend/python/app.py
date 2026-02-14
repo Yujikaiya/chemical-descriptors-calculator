@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Query
 from fastapi.responses import JSONResponse
 from rdkit import Chem
-from rdkit.Chem import AllChem
+from rdkit.Chem import AllChem, Descriptors
 from morfeus import SASA, Dispersion, BuriedVolume, Sterimol
 import numpy as np
 import traceback
@@ -79,12 +79,13 @@ def compute_local_descriptors(smiles: str = Query(..., description="SMILES strin
         # Dispersion calculation
         disp = Dispersion(elements, coordinates)
 
-        # xTB calculations (optional)
+        # Charge and Fukui calculations
         charges = None
         fukui_plus = None
         fukui_minus = None
         fukui_radical = None
         xtb_available = XTB_AVAILABLE
+        charge_method = None
 
         if XTB_AVAILABLE:
             try:
@@ -95,6 +96,7 @@ def compute_local_descriptors(smiles: str = Query(..., description="SMILES strin
                 calc = Calculator(Param.GFN2xTB, numbers, positions)
                 res = calc.singlepoint()
                 charges = res.get_charges()
+                charge_method = "GFN2-xTB"
 
                 # Fukui indices: f+ = q(N) - q(N+1), f- = q(N-1) - q(N), f0 = (q(N-1) - q(N+1))/2
                 calc_plus = Calculator(Param.GFN2xTB, numbers, positions, charge=-1)
@@ -111,6 +113,19 @@ def compute_local_descriptors(smiles: str = Query(..., description="SMILES strin
             except Exception:
                 traceback.print_exc()
                 xtb_available = False
+
+        # Fallback: Gasteiger charges from RDKit when xTB is not available
+        if charges is None:
+            try:
+                AllChem.ComputeGasteigerCharges(mol)
+                charges = np.array([
+                    float(mol.GetAtomWithIdx(i).GetDoubleProp('_GasteigerCharge'))
+                    for i in range(n_atoms)
+                ])
+                # Replace NaN/Inf with None later
+                charge_method = "Gasteiger"
+            except Exception:
+                traceback.print_exc()
 
         # Build per-atom data (morfeus uses 1-based indexing)
         atoms = []
@@ -137,8 +152,11 @@ def compute_local_descriptors(smiles: str = Query(..., description="SMILES strin
                 atom_data["free_volume"] = None
                 atom_data["fraction_buried_volume"] = None
 
-            # xTB values
-            atom_data["charge"] = round(float(charges[i]), 4) if charges is not None else None
+            # Charge values
+            if charges is not None and np.isfinite(charges[i]):
+                atom_data["charge"] = round(float(charges[i]), 4)
+            else:
+                atom_data["charge"] = None
             atom_data["fukui_plus"] = round(float(fukui_plus[i]), 4) if fukui_plus is not None else None
             atom_data["fukui_minus"] = round(float(fukui_minus[i]), 4) if fukui_minus is not None else None
             atom_data["fukui_radical"] = round(float(fukui_radical[i]), 4) if fukui_radical is not None else None
@@ -177,6 +195,7 @@ def compute_local_descriptors(smiles: str = Query(..., description="SMILES strin
             "atoms": atoms,
             "bonds": bonds,
             "xtb_available": xtb_available,
+            "charge_method": charge_method,
         }
     except ValueError as e:
         return JSONResponse(status_code=400, content={"detail": str(e)})
