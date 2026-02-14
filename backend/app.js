@@ -16,8 +16,8 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use("/css", express.static(path.join(FRONTEND_DIR, "css")));
-app.use("/js", express.static(path.join(FRONTEND_DIR, "js")));
+app.use("/css", express.static(path.join(FRONTEND_DIR, "css"), { etag: false, lastModified: false, setHeaders: (res) => res.set("Cache-Control", "no-store") }));
+app.use("/js", express.static(path.join(FRONTEND_DIR, "js"), { etag: false, lastModified: false, setHeaders: (res) => res.set("Cache-Control", "no-store") }));
 
 app.use("/api/compound", compoundRouter);
 

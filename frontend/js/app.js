@@ -67,9 +67,12 @@ async function search() {
       }
     } catch (_) {}
 
+    // Extract SMILES (PubChem may return as CanonicalSMILES or SMILES)
+    const smiles = p.CanonicalSMILES || p.SMILES || '';
+    const isoSmiles = p.IsomericSMILES || p.ConnectivitySMILES || '';
+
     // Step 4: Get SVG from backend (RDKit)
     let structureSvg = '';
-    const smiles = p.CanonicalSMILES || '';
     if (smiles) {
       try {
         const svgRes = await fetch(
@@ -88,10 +91,10 @@ async function search() {
     document.getElementById('compoundName').textContent = name;
     document.getElementById('cidInfo').innerHTML =
       `PubChem CID: <a href="https://pubchem.ncbi.nlm.nih.gov/compound/${cid}" target="_blank" rel="noopener">${cid}</a>`;
-    document.getElementById('smiles').textContent = p.CanonicalSMILES;
-    document.getElementById('isoSmiles').textContent = p.IsomericSMILES || '';
+    document.getElementById('smiles').textContent = smiles;
+    document.getElementById('isoSmiles').textContent = isoSmiles;
     document.getElementById('isoSmilesRow').style.display =
-      (p.IsomericSMILES && p.IsomericSMILES !== p.CanonicalSMILES) ? '' : 'none';
+      (isoSmiles && isoSmiles !== smiles) ? '' : 'none';
     document.getElementById('formula').textContent = p.MolecularFormula;
     document.getElementById('mw').textContent = p.MolecularWeight;
     document.getElementById('iupac').textContent = p.IUPACName || '-';
