@@ -5,6 +5,7 @@ let currentSmiles = '';
 let localDescriptorData = null;
 let jsmeApplet = null;
 let jsmeLoaded = false;
+let pubchemEnabled = false;
 
 document.getElementById('query').addEventListener('keydown', e => {
   if (e.key === 'Enter') search();
@@ -156,8 +157,9 @@ async function displaySmilesOnly(resolved) {
 
   // Populate UI with SMILES-only info
   document.getElementById('compoundName').textContent = smiles;
-  document.getElementById('cidInfo').innerHTML =
-    '<span class="pubchem-unavailable">PubChemに未登録</span>';
+  document.getElementById('cidInfo').innerHTML = pubchemEnabled
+    ? '<span class="pubchem-unavailable">PubChemに未登録</span>'
+    : '<span class="pubchem-unavailable">PubChem検索無効</span>';
   document.getElementById('smiles').textContent = smiles;
   document.getElementById('isoSmiles').textContent = '';
   document.getElementById('isoSmilesRow').style.display = 'none';
@@ -208,8 +210,8 @@ async function searchBySmiles(smiles) {
     const resolved = await resolveSmiles(smiles);
     if (!resolved) throw new Error('無効なSMILES文字列です');
 
-    // Step 2: Try to find in PubChem by InChIKey
-    const cid = resolved.inchikey ? await findCidByInChIKey(resolved.inchikey) : null;
+    // Step 2: Try to find in PubChem by InChIKey (only if PubChem enabled)
+    const cid = (pubchemEnabled && resolved.inchikey) ? await findCidByInChIKey(resolved.inchikey) : null;
 
     if (cid) {
       // Found in PubChem — display full info
@@ -240,6 +242,21 @@ async function search() {
   spinnerEl.style.display = 'block';
   btn.disabled = true;
 
+  if (!pubchemEnabled) {
+    // PubChem disabled: treat input as SMILES only
+    try {
+      const resolved = await resolveSmiles(query);
+      if (!resolved) throw new Error('無効なSMILES文字列です');
+      await displaySmilesOnly(resolved);
+    } catch (err) {
+      showError(err.message || '検索中にエラーが発生しました');
+    } finally {
+      spinnerEl.style.display = 'none';
+      btn.disabled = false;
+    }
+    return;
+  }
+
   try {
     // Step 1: Try name/CAS search via PubChem
     const cidRes = await fetch(
@@ -266,6 +283,20 @@ async function search() {
     btn.disabled = false;
     await searchBySmiles(query);
   }
+}
+
+// ==================== PubChem Access Control ====================
+
+function enablePubChem() {
+  pubchemEnabled = true;
+  document.getElementById('pubchemDisabledState').style.display = 'none';
+  document.getElementById('pubchemEnabledState').style.display = '';
+}
+
+function disablePubChem() {
+  pubchemEnabled = false;
+  document.getElementById('pubchemDisabledState').style.display = '';
+  document.getElementById('pubchemEnabledState').style.display = 'none';
 }
 
 // ==================== JSME Editor ====================

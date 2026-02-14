@@ -28,6 +28,17 @@
     <span onclick="fillAndSearch('CCO')">CCO (SMILES)</span>
   </div>
 
+  <div id="pubchemPanel" class="pubchem-panel">
+    <div class="pubchem-warning">PubChem検索を有効にすると、入力した化合物情報が外部インターネット（PubChem API）に送信されます。機密性の高い化合物を扱う場合はご注意ください。</div>
+    <div id="pubchemDisabledState">
+      <button class="pubchem-enable-btn" onclick="enablePubChem()">PubChemにアクセス</button>
+    </div>
+    <div id="pubchemEnabledState" style="display:none;">
+      <span class="pubchem-status">● PubChemにアクセス中</span>
+      <button class="pubchem-disable-btn" onclick="disablePubChem()">無効にする</button>
+    </div>
+  </div>
+
   <div id="error"></div>
   <div class="spinner" id="spinner"></div>
 
