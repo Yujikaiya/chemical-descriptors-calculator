@@ -269,6 +269,8 @@ async function search() {
       if (cid && cid !== 0) {
         // Found by name — get InChIKey too
         await displayWithPubChem(cid, null);
+        spinnerEl.style.display = 'none';
+        btn.disabled = false;
         return;
       }
     }
